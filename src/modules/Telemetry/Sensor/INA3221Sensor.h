@@ -19,7 +19,8 @@
 class INA3221Sensor : public TelemetrySensor, VoltageSensor, CurrentSensor
 {
   private:
-    INA3221 ina3221 = INA3221(INA3221_ADDR42_SDA);
+    // Address will be set from nodeTelemetrySensorsMap in runOnce() before begin()
+    INA3221 ina3221 = INA3221(INA3221_ADDR40_GND);  // Default, overridden with detected address
 
     // channel to report voltage/current for environment metrics
     static const ina3221_ch_t ENV_CH = INA3221_ENV_CH;

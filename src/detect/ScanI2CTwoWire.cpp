@@ -303,34 +303,36 @@ void ScanI2CTwoWire::scanPort(I2CPort port, uint8_t *address, uint8_t asize)
                 break;
 #endif
 #if !defined(M5STACK_UNITC6L)
-            case INA_ADDR:
-            case INA_ADDR_ALTERNATE:
-            case INA_ADDR_WAVESHARE_UPS:
+            case INA_ADDR:              // 0x40
+            case INA_ADDR_ALTERNATE:    // 0x41
+            case INA3221_ADDR:          // 0x42
+            case INA_ADDR_WAVESHARE_UPS: // 0x43
+                // Unified INA chip detection using TI Manufacturer ID and Die ID
                 registerValue = getRegisterValue(ScanI2CTwoWire::RegisterLocation(addr, 0xFE), 2);
                 LOG_DEBUG("Register MFG_UID: 0x%x", registerValue);
-                if (registerValue == 0x5449) {
+                if (registerValue == 0x5449) { // Texas Instruments
                     registerValue = getRegisterValue(ScanI2CTwoWire::RegisterLocation(addr, 0xFF), 2);
                     LOG_DEBUG("Register DIE_UID: 0x%x", registerValue);
 
-                    if (registerValue == 0x2260) {
+                    switch (registerValue) {
+                    case 0x2260:
                         logFoundDevice("INA226", (uint8_t)addr.address);
                         type = INA226;
-                    } else {
+                        break;
+                    case 0x2270:
                         logFoundDevice("INA260", (uint8_t)addr.address);
                         type = INA260;
+                        break;
+                    case 0x3220:
+                        logFoundDevice("INA3221", (uint8_t)addr.address);
+                        type = INA3221;
+                        break;
+                    default:
+                        LOG_WARN("Unknown TI power sensor DIE_UID: 0x%x at address 0x%x", registerValue, addr.address);
+                        break;
                     }
-                } else { // Assume INA219 if INA260 ID is not found
-                    logFoundDevice("INA219", (uint8_t)addr.address);
-                    type = INA219;
-                }
-                break;
-            case INA3221_ADDR:
-                registerValue = getRegisterValue(ScanI2CTwoWire::RegisterLocation(addr, 0xFE), 2);
-                LOG_DEBUG("Register MFG_UID FE: 0x%x", registerValue);
-                if (registerValue == 0x5449) {
-                    logFoundDevice("INA3221", (uint8_t)addr.address);
-                    type = INA3221;
-                } else {
+                } else if (addr.address == INA3221_ADDR) {
+                    // At 0x42 only: check for DFRobot Lark if not TI chip
                     /* check the first 2 bytes of the 6 byte response register
                     LARK FW 1.0 should return:
                     RESPONSE_STATUS STATUS_SUCCESS (0x53)
@@ -341,12 +343,16 @@ void ScanI2CTwoWire::scanPort(I2CPort port, uint8_t *address, uint8_t asize)
                     RESPONSE_PAYLOAD+1 0x00
                     */
                     registerValue = getRegisterValue(ScanI2CTwoWire::RegisterLocation(addr, 0x05), 6, true);
-                    LOG_DEBUG("Register MFG_UID 05: 0x%x", registerValue);
+                    LOG_DEBUG("Register LARK: 0x%x", registerValue);
                     if (registerValue == 0x5305) {
                         logFoundDevice("DFRobot Lark", (uint8_t)addr.address);
                         type = DFROBOT_LARK;
                     }
                     // else: probably a RAK12500/UBLOX GPS on I2C
+                } else {
+                    // No TI MFG ID at 0x40/0x41/0x43 = assume INA219 (no identification registers)
+                    logFoundDevice("INA219", (uint8_t)addr.address);
+                    type = INA219;
                 }
                 break;
 #endif

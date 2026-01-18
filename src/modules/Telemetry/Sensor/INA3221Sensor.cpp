@@ -16,6 +16,8 @@ int32_t INA3221Sensor::runOnce()
         return DEFAULT_SENSOR_MINIMUM_WAIT_TIME_BETWEEN_READS;
     }
     if (!status) {
+        // Set the I2C address from the detected address in nodeTelemetrySensorsMap
+        ina3221.setAddr((ina3221_addr_t)nodeTelemetrySensorsMap[sensorType].first);
         ina3221.begin(nodeTelemetrySensorsMap[sensorType].second);
         ina3221.setShuntRes(100, 100, 100); // 0.1 Ohm shunt resistors
         status = true;
